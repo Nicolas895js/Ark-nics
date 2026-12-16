@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14251c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Ilha Selvagem 3D — Mobile</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#14251c;color:#fff;font:14px system-ui;touch-action:none;user-select:none}
+#scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{background:#14231fe8;border:1px solid #91aa83;border-radius:12px;padding:9px;backdrop-filter:blur(6px)}
+#hud{position:fixed;top:max(7px,env(safe-area-inset-top));left:7px;width:150px;z-index:3;font-size:12px}#hud h3{margin:0 0 5px;font-size:14px}.bar{height:7px;background:#394b3e;border-radius:8px;margin:3px 0 5px;overflow:hidden}.fill{height:100%;width:100%}
+button{border:0;border-radius:11px;background:#416c49;color:#fff;padding:10px;font-weight:800;font-size:13px;min-height:40px;touch-action:manipulation}
+button:active{filter:brightness(1.35);transform:scale(.97)}
+#admBtn{position:fixed;right:8px;top:max(7px,env(safe-area-inset-top));z-index:4}
+#inventory,#admin{display:none;position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(330px,92vw);max-height:76vh;overflow:auto}
+#inventory h3,#admin h3{margin:0 0 8px}#inventory button,#admin button{display:block;width:100%;margin:5px 0}
+#inventory{padding:12px}#items,#tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.inv-section{font-size:11px;font-weight:900;letter-spacing:1px;color:#c9dfb9;margin:12px 0 6px}
+.item-card{background:#263b30;border:1px solid #668064;border-radius:10px;padding:8px;min-width:0;text-align:center}
+.item-pic{height:48px;border-radius:8px;background:linear-gradient(145deg,#47664b,#1d3027);display:flex;align-items:center;justify-content:center;font-size:31px;margin-bottom:5px}
+.item-name{font-weight:800;font-size:12px}.item-count{font-size:11px;color:#d7e6ce;margin:2px 0 5px}
+.item-card button{width:100%;padding:7px;font-size:11px;min-height:32px;margin:2px 0}
+.equip-slot{padding:8px;background:#344d3b;border:1px solid #9ab18a;border-radius:9px;font-size:12px}
+#items div{padding:7px;border-bottom:1px solid #536657}
+#mobile{position:fixed;left:12px;bottom:max(12px,env(safe-area-inset-bottom));width:140px;height:140px;z-index:5;touch-action:none}
+#stickBase{position:absolute;inset:0;border-radius:50%;background:#17271dcc;border:2px solid #c0d1b0aa}
+#stick{position:absolute;width:58px;height:58px;left:39px;top:39px;border-radius:50%;background:#9bb58ddd;border:2px solid #e1edda;box-shadow:0 2px 10px #0008}
+#buttons{position:fixed;right:9px;bottom:max(12px,env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:repeat(2,64px);gap:7px}
+#buttons button{height:57px;width:64px;border-radius:17px;background:#173126e8;border:1px solid #a5bd9a;font-size:12px;padding:4px}
+#buttons .jump{background:#8b6a2c}#buttons .bag{background:#345b78}#buttons .attack{background:#873e35}#buttons .run{background:#526b31}
+#hint{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);background:#14231fc9;padding:5px 9px;border-radius:8px;font-size:10px;white-space:nowrap;z-index:2}
+#msg{display:none;position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);background:#13231fee;padding:12px 16px;border-radius:10px;z-index:20;text-align:center;max-width:85vw}
+#cameraHint{position:fixed;right:10px;top:65px;z-index:2;font-size:10px;background:#14231fb9;padding:5px 8px;border-radius:8px}
+@media(orientation:landscape){#mobile{width:125px;height:125px}#stick{left:33px;top:33px}#hint{bottom:145px}#buttons{grid-template-columns:repeat(2,60px)}#buttons button{width:60px;height:52px}}
+</style></head>
+<body>
+<div id="scene"></div>
+<div id="hud" class="panel"><h3>🏝️ Ilha Selvagem</h3>❤️ Vida<div class="bar"><div id="hp" class="fill" style="background:#e45d50"></div></div>🍗 Fome<div class="bar"><div id="food" class="fill" style="background:#e6b84b"></div></div>💧 Sede<div class="bar"><div id="water" class="fill" style="background:#50b8dc"></div></div></div>
+<button id="admBtn" onclick="toggleAdmin()">👑 ADM</button>
+<div id="inventory" class="panel"><h3>🎒 Inventário</h3>
+<div id="equipSlot" class="equip-slot">Mão equipada: <b id="equippedName">✊ Mãos</b></div>
+<div class="inv-section">RECURSOS</div><div id="items" class="item-grid"></div>
+<div class="inv-section">FERRAMENTAS E ARMAS</div><div id="tools" class="item-grid"></div>
+<div class="inv-section">FABRICAÇÃO</div>
+<button onclick="craftItem('Machado')">🪓 Criar machado (6 Madeira, 3 Pedra)</button>
+<button onclick="craftItem('Clava')">🪵 Criar clava (8 Madeira, 4 Fibra)</button>
+<button onclick="craftItem('Lança')">🔱 Criar lança (10 Madeira, 5 Pedra)</button>
+<button onclick="craftItem('Narcótico')">💤 Criar narcótico (5 Frutas, 2 Fibra)</button>
+<div id="tameCount" class="inv-section"></div>
+<button onclick="toggleInventory()">FECHAR</button></div>
+<div id="admin" class="panel"><h3>👑 Painel ADM</h3><button onclick="toggleGod()">❤️ Vida infinita: <span id="godtxt">OFF</span></button><button onclick="giveAll()">📦 999 de cada recurso</button><button onclick="spawnDino()">🦖 Criar dinossauro</button><button onclick="toggleSpeed()">⚡ Supervelocidade</button><button onclick="heal()">💚 Curar</button><button onclick="toggleAdmin()">FECHAR</button></div>
+<div id="mobile"><div id="stickBase"></div><div id="stick"></div></div>
+<div id="buttons"><button class="jump" onclick="jump()">⬆️<br>PULAR</button><button class="bag" onclick="toggleInventory()">🎒<br>MOCHILA</button><button onclick="collect()">✋<br>COLETAR</button><button class="attack" onclick="attackDino()">⚔️<br>BATER</button><button class="run" id="runBtn" onclick="toggleRun()">🏃<br>CORRER: OFF</button><button onclick="feedDino()">🍓<br>DOMAR</button></div>
+<div id="hint">Ande no joystick • BATER para atordoar • DOMAR com frutas</div><div id="cameraHint">↔ CÂMERA</div><div id="msg"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+let scene,camera,renderer,player,clock,velY=0,onGround=true,godMode=false,fast=false,attackCooldown=0;let crafted={Machado:0,Clava:0,Lança:0,Narcótico:0},tamedDinos=0,equipped='Mãos',running=false,heldWeapon=null;
+const root=document.getElementById('scene'),resources=[],dinos=[],bag={Madeira:0,Pedra:0,Fibra:0,Frutas:0};
+let joy={x:0,y:0},camAngle=0,camDist=7,draggingCam=false,lastTouch=null;
+function say(s){let e=document.getElementById('msg');e.textContent=s;e.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>e.style.display='none',1600)}
+function material(c){return new THREE.MeshStandardMaterial({color:c,roughness:.9})}
+function addTree(x,z){let g=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,2,7),material(0x76502e));t.position.y=1;g.add(t);let l=new THREE.Mesh(new THREE.ConeGeometry(1.4,3.3,7),material(0x24613b));l.position.y=2.8;g.add(l);g.position.set(x,0,z);scene.add(g);resources.push({group:g,type:'tree',x,z,alive:true})}
+function addRock(x,z){let r=new THREE.Mesh(new THREE.DodecahedronGeometry(.65),material(0x858d84));r.position.set(x,.45,z);r.scale.set(1.2,.8,1);scene.add(r);resources.push({group:r,type:'rock',x,z,alive:true})}
+function addBerry(x,z){let g=new THREE.Group(),b=new THREE.Mesh(new THREE.IcosahedronGeometry(.55,1),material(0x28613a));b.position.y=.5;g.add(b);for(let i=0;i<5;i++){let f=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),material(0xd34d82));f.position.set(Math.sin(i*1.3)*.4,.75,Math.cos(i*1.3)*.4);g.add(f)}g.position.set(x,0,z);scene.add(g);resources.push({group:g,type:'berry',x,z,alive:true})}
+function addDino(x,z){
+ let g=new THREE.Group(),m=material(0x39816c),legs=[];
+ let body=new THREE.Mesh(new THREE.BoxGeometry(1.8,.8,.7),m);body.position.y=.9;g.add(body);
+ let head=new THREE.Mesh(new THREE.BoxGeometry(.55,.55,.55),m);head.position.set(.95,1.25,0);g.add(head);
+ let tail=new THREE.Mesh(new THREE.ConeGeometry(.3,1.3,5),m);tail.rotation.z=-Math.PI/2;tail.position.set(-1.3,.85,0);g.add(tail);
+ for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.7,.28),material(0x285e4d));leg.position.set(s*.55,.35,0);g.add(leg);legs.push(leg)}
+ g.position.set(x,0,z);scene.add(g);dinos.push({group:g,legs,dir:Math.random()*6,turn:2,phase:Math.random()*6,torpor:0,unconscious:false,tame:0,tamed:false});
+}
+function human(){
+ let g=new THREE.Group(),skin=material(0xd6a477),shirt=material(0x315d9a),pants=material(0x263d57),arms=[],legs=[];
+ let torso=new THREE.Mesh(new THREE.BoxGeometry(.7,1,.38),shirt);torso.position.y=1.45;g.add(torso);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.27,16,12),skin);head.position.y=2.15;g.add(head);
+ for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.23,.8,.25),pants);leg.position.set(s*.19,.55,0);g.add(leg);legs.push(leg);let arm=new THREE.Mesh(new THREE.BoxGeometry(.2,.8,.22),skin);arm.position.set(s*.48,1.48,0);g.add(arm);arms.push(arm)}
+ g.userData={legs,arms,walk:0};
+ // Ferramenta visível na mão direita; o modelo muda ao equipar.
+ heldWeapon=new THREE.Group();heldWeapon.position.set(.62,1.08,.18);g.add(heldWeapon);
+ scene.add(g);updateHeldWeapon();return g;
+}
+function updateHeldWeapon(){
+ if(!heldWeapon||!window.THREE)return;
+ while(heldWeapon.children.length)heldWeapon.remove(heldWeapon.children[0]);
+ if(equipped==='Mãos')return;
+ const wood=material(0x80512b),metal=material(0x9aa4aa),stone=material(0x777d78);
+ const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.75,7),wood);
+ handle.rotation.x=Math.PI/2;handle.position.z=.05;heldWeapon.add(handle);
+ let head;
+ if(equipped==='Machado'){
+  head=new THREE.Mesh(new THREE.BoxGeometry(.42,.24,.12),metal);head.position.set(.12,.27,.04);
+ }else if(equipped==='Clava'){
+  head=new THREE.Mesh(new THREE.SphereGeometry(.19,8,6),wood);head.scale.set(1,1.35,1);head.position.set(0,.35,.04);
+ }else if(equipped==='Lança'){
+  head=new THREE.Mesh(new THREE.ConeGeometry(.12,.36,6),stone);head.position.set(0,.54,.04);
+ }else return;
+ heldWeapon.add(head);heldWeapon.rotation.x=-.25;heldWeapon.rotation.z=-.35;
+}
+function init(){if(!window.THREE){say('Sem conexão para carregar o 3D.');return}
+scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc5df);scene.fog=new THREE.Fog(0x8bc5df,30,105);
+camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);
+renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=false;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8edff,0x52613a,2));let sun=new THREE.DirectionalLight(0xffefce,1.7);sun.position.set(-20,35,18);scene.add(sun);
+let ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),material(0x6d9e51));ground.rotation.x=-Math.PI/2;scene.add(ground);
+for(let i=0;i<55;i++){let x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;if(Math.hypot(x,z)<7){i--;continue}let q=Math.random();if(q<.55)addTree(x,z);else if(q<.82)addRock(x,z);else addBerry(x,z)}
+for(let i=0;i<4;i++)addDino((Math.random()-.5)*55,(Math.random()-.5)*55);
+player=human();clock=new THREE.Clock();animate()}
+function toggleInventory(){let e=document.getElementById('inventory');e.style.display=e.style.display==='block'?'none':'block';renderInventory()}
+function renderInventory(){
+ const resourceIcons={Madeira:'🪵',Pedra:'🪨',Fibra:'🌿',Frutas:'🍓'};
+ document.getElementById('items').innerHTML=Object.entries(bag).map(([k,v])=>`<div class="item-card"><div class="item-pic">${resourceIcons[k]}</div><div class="item-name">${k}</div><div class="item-count">Quantidade: ${v}</div></div>`).join('');
+ const toolIcons={Machado:'🪓',Clava:'🏏',Lança:'🔱',Narcótico:'💤'};
+ document.getElementById('tools').innerHTML=Object.entries(crafted).map(([k,v])=>`<div class="item-card"><div class="item-pic">${toolIcons[k]}</div><div class="item-name">${k}</div><div class="item-count">Quantidade: ${v}</div>${k!=='Narcótico'&&v>0?`<button onclick="equipItem('${k}')">${equipped===k?'✓ EQUIPADO':'EQUIPAR'}</button>`:''}</div>`).join('');
+ const equipIcons={Mãos:'✊',Machado:'🪓',Clava:'🏏',Lança:'🔱'};
+ document.getElementById('equippedName').textContent=(equipIcons[equipped]||'✊')+' '+equipped;
+ document.getElementById('tameCount').textContent='🦖 DINOSSAUROS DOMADOS: '+tamedDinos;
+}
+function equipItem(name){if(!crafted[name]){say('Você ainda não criou esse item.');return}equipped=name;updateHeldWeapon();renderInventory();say(name+' equipado na mão!')}
+function craftItem(name){const recipes={Machado:{Madeira:6,Pedra:3},Clava:{Madeira:8,Fibra:4},Lança:{Madeira:10,Pedra:5},Narcótico:{Frutas:5,Fibra:2}},r=recipes[name];if(!r)return;for(let k in r)if(bag[k]<r[k]){say('Faltam materiais para criar '+name+'.');return}for(let k in r)bag[k]-=r[k];crafted[name]++;renderInventory();say(name+' criado!')}
+function toggleAdmin(){let e=document.getElementById('admin');e.style.display=e.style.display==='block'?'none':'block'}
+function collect(){if(!player)return;let target=null,dist=3.5;for(let o of resources){if(!o.alive)continue;let d=Math.hypot(o.x-player.position.x,o.z-player.position.z);if(d<dist){dist=d;target=o}}if(!target){say('Chegue perto de uma árvore, pedra ou arbusto.');return}if(target.type==='tree'){bag.Madeira+=3;bag.Fibra++}else if(target.type==='rock')bag.Pedra+=2;else bag.Frutas+=3;target.alive=false;scene.remove(target.group);renderInventory();say('Recurso coletado!')}
+function nearestDino(max=4.5){let best=null,dist=max;for(const d of dinos){if(d.tamed)continue;let n=Math.hypot(d.group.position.x-player.position.x,d.group.position.z-player.position.z);if(n<dist){best=d;dist=n}}return best}
+function attackDino(){if(!player)return;if(attackCooldown>0){say('Espere um pouquinho...');return}let d=nearestDino();if(!d){say('Chegue perto de um dinossauro selvagem!');return}let power=equipped==='Lança'?32:equipped==='Clava'?24:equipped==='Machado'?15:10;let torpor=power;if(crafted.Narcótico>0&&equipped==='Clava'){torpor+=25;crafted.Narcótico--}d.torpor=Math.min(100,d.torpor+torpor);attackCooldown=.55;if(d.torpor>=100){d.unconscious=true;d.group.rotation.z=Math.PI/2;say('Dinossauro inconsciente! Use DOMAR para alimentá-lo.')}else say('Você acertou! Torpor: '+Math.floor(d.torpor)+'%');renderInventory()}
+function feedDino(){let d=nearestDino(5);if(!d){say('Não há dinossauro selvagem perto.');return}if(!d.unconscious){say('Deixe o dinossauro inconsciente primeiro!');return}if(bag.Frutas<=0){say('Você precisa de frutas no inventário.');return}bag.Frutas--;d.tame=Math.min(100,d.tame+25);renderInventory();if(d.tame>=100){d.tamed=true;d.unconscious=false;d.group.rotation.z=0;tamedDinos++;say('DINOSSAURO DOMADO! Ele agora é seu!')}else say('Domando... '+d.tame+'%. Dê mais frutas!')}
+function eat(){if(bag.Frutas>0){bag.Frutas--;say('Você comeu uma fruta!')}else say('Você não tem frutas.')}
+function jump(){if(onGround&&player){velY=7.2;onGround=false}}
+function toggleGod(){godMode=!godMode;document.getElementById('godtxt').textContent=godMode?'ON':'OFF';say(godMode?'Modo deus ativado!':'Modo deus desligado!')}
+function giveAll(){for(let k in bag)bag[k]+=999;say('999 de cada recurso recebidos!')}
+function spawnDino(){if(player){addDino(player.position.x+4,player.position.z+4);say('Dinossauro criado!')}}
+function toggleSpeed(){fast=!fast;say(fast?'Supervelocidade ADM ativada!':'Velocidade ADM desligada!')}
+function toggleRun(){running=!running;document.getElementById('runBtn').innerHTML=running?'🏃<br>CORRER: ON':'🏃<br>CORRER: OFF';say(running?'Corrida ativada!':'Corrida desligada!')}
+function heal(){document.getElementById('hp').style.width='100%';say('Vida restaurada!')}
+let keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')jump();if(e.key.toLowerCase()==='i')toggleInventory();if(e.key.toLowerCase()==='e')collect()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const base=document.getElementById('stickBase'),knob=document.getElementById('stick');let joyId=null;
+function setJoy(e){let r=base.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=43,l=Math.hypot(dx,dy);if(l>max){dx=dx/l*max;dy=dy/l*max}joy.x=dx/max;joy.y=dy/max;knob.style.transform=`translate(${dx}px,${dy}px)`}
+base.addEventListener('pointerdown',e=>{e.preventDefault();joyId=e.pointerId;base.setPointerCapture(joyId);setJoy(e)});
+base.addEventListener('pointermove',e=>{if(e.pointerId===joyId)setJoy(e)});
+function releaseJoy(){joyId=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>base.addEventListener(ev,releaseJoy));
+rendererTouchSetup();
+function rendererTouchSetup(){let el=root;el.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35||e.clientY>innerHeight-175)return;draggingCam=true;lastTouch={x:e.clientX,y:e.clientY};el.setPointerCapture(e.pointerId)});el.addEventListener('pointermove',e=>{if(!draggingCam||!lastTouch)return;let dx=e.clientX-lastTouch.x;camAngle-=dx*.006;lastTouch={x:e.clientX,y:e.clientY}});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,()=>{draggingCam=false;lastTouch=null}))}
+function animate(){
+ requestAnimationFrame(animate);if(!player)return;let dt=Math.min(clock.getDelta(),.04);attackCooldown=Math.max(0,attackCooldown-dt);
+ let forward=-joy.y+(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ let fwd=new THREE.Vector3(-Math.sin(camAngle),0,-Math.cos(camAngle)),right=new THREE.Vector3(Math.cos(camAngle),0,-Math.sin(camAngle));
+ let dir=fwd.multiplyScalar(forward).add(right.multiplyScalar(side));if(dir.length()>1)dir.normalize();let walking=dir.lengthSq()>.001;
+ if(walking){player.position.addScaledVector(dir,(fast?11:(running?9:5.5))*dt);player.rotation.y=Math.atan2(dir.x,dir.z);player.userData.walk+=dt*11;let swing=Math.sin(player.userData.walk)*.65;player.userData.legs[0].rotation.x=swing;player.userData.legs[1].rotation.x=-swing;player.userData.arms[0].rotation.x=-swing*.7;player.userData.arms[1].rotation.x=swing*.7}
+ else{for(let limb of [...player.userData.legs,...player.userData.arms])limb.rotation.x*=.75}
+ velY-=18*dt;player.position.y+=velY*dt;if(player.position.y<=0){player.position.y=0;velY=0;onGround=true}
+ for(const d of dinos){if(d.unconscious)continue;if(d.tamed){let v=new THREE.Vector3(player.position.x-d.group.position.x,0,player.position.z-d.group.position.z);if(v.length()>4){v.normalize();d.group.position.addScaledVector(v,dt*2);d.group.rotation.y=Math.atan2(v.x,v.z)}}else{d.turn-=dt;if(d.turn<=0){d.dir+=(Math.random()-.5)*2.4;d.turn=1.5+Math.random()*3}let vx=Math.sin(d.dir),vz=Math.cos(d.dir);d.group.position.x+=vx*dt*1.1;d.group.position.z+=vz*dt*1.1;d.group.rotation.y=Math.atan2(vx,vz)}d.phase+=dt*7;let sw=Math.sin(d.phase)*.5;d.legs[0].rotation.x=sw;d.legs[1].rotation.x=-sw}
+ let offset=new THREE.Vector3(Math.sin(camAngle)*7,4.3,Math.cos(camAngle)*7),target=player.position.clone().add(offset);camera.position.lerp(target,1-Math.pow(.001,dt));camera.lookAt(player.position.x,player.position.y+1.1,player.position.z);renderer.render(scene,camera);document.getElementById('hp').style.width='100%';
+}
+addEventListener('resize',()=>{if(camera&&renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
+init();
+</script></body></html>
